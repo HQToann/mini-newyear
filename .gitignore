@@ -1,0 +1,39 @@
+# Bien moi truong va thong tin nhay cam
+.env
+.env.*
+!.env.example
+
+# Moi truong ao va cache Python (Pipfile va Pipfile.lock duoc giu lai tren Git)
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# File tinh va media cuc bo cua Django
+backend/staticfiles/
+backend/media/
+*.sqlite3
+
+# Thu vien va build artifact cua Next.js / Node.js
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.pnp.*
+
+# Log, IDE va he dieu hanh
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
