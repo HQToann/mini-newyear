@@ -1,4 +1,4 @@
-import type { FontFamilyKey } from "@/types/card";
+import type { FontFamilyKey, StickerConfig } from "@/types/card";
 
 export const MAX_NAME_LENGTH = 60;
 export const MAX_MESSAGE_LENGTH = 1000;
@@ -20,6 +20,37 @@ export const TEXT_COLOR_PRESETS = [
     { hex: "#4A1515", label: "Đỏ Đô" },
     { hex: "#FFFFFF", label: "Trắng" },
 ];
+
+export const STICKER_PRESET_LAYOUTS: {
+    key: string;
+    label: string;
+    stickers: StickerConfig[];
+}[] = [
+        {
+            key: "truyen_thong",
+            label: "Góc Xuân",
+            stickers: [
+                { id: "stk_hoa_dao_01", x: 14, y: 12, scale: 1.1, rotation: -15 },
+                { id: "charm_den_long_01", x: 86, y: 12, scale: 1.0, rotation: 8 },
+                { id: "charm_li_xi_02", x: 84, y: 86, scale: 1.0, rotation: -10 },
+            ],
+        },
+        {
+            key: "phu_quy",
+            label: "Mai Vàng",
+            stickers: [
+                { id: "stk_hoa_mai_01", x: 15, y: 14, scale: 1.2, rotation: -12 },
+                { id: "stk_hoa_mai_01", x: 85, y: 14, scale: 1.0, rotation: 18 },
+                { id: "charm_li_xi_02", x: 16, y: 85, scale: 0.9, rotation: 10 },
+                { id: "stk_hoa_mai_01", x: 84, y: 86, scale: 1.1, rotation: -15 },
+            ],
+        },
+        {
+            key: "clear",
+            label: "Xóa hết",
+            stickers: [],
+        },
+    ];
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 

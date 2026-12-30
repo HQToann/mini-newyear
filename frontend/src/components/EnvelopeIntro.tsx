@@ -70,6 +70,18 @@ export function EnvelopeIntro({ card, catalog }: EnvelopeIntroProps) {
 
     return (
         <main className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-hidden bg-red-950 px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            {theme ? (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 hidden scale-110 opacity-35 blur-3xl lg:block"
+                    style={{
+                        backgroundImage: `url("${getAssetUrl(theme.bg_path)}")`,
+                        backgroundSize: "cover",
+                        backgroundPosition: "center",
+                    }}
+                />
+            ) : null}
+
             <audio ref={audioRef} loop preload="none" />
 
             {!isOpened ? (
@@ -77,7 +89,7 @@ export function EnvelopeIntro({ card, catalog }: EnvelopeIntroProps) {
                     initial={{ opacity: 0, scale: 0.94 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.4 }}
-                    className="flex aspect-[3/4] w-full max-w-[380px] flex-col items-center justify-between rounded-2xl border-2 border-amber-400/70 bg-gradient-to-b from-red-700 via-red-800 to-red-950 p-6 text-center shadow-2xl"
+                    className="relative z-10 flex aspect-[3/4] w-full max-w-[380px] flex-col items-center justify-between rounded-2xl border-2 border-amber-400/70 bg-gradient-to-b from-red-700 via-red-800 to-red-950 p-6 text-center shadow-2xl"
                 >
                     <div className="pt-4">
                         <span className="inline-block rounded-full border border-amber-300/40 bg-red-950/50 px-4 py-1 text-xs uppercase tracking-widest text-amber-200">
@@ -109,7 +121,7 @@ export function EnvelopeIntro({ card, catalog }: EnvelopeIntroProps) {
                     initial={{ opacity: 0, y: 18, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     transition={{ duration: 0.45 }}
-                    className="flex w-full max-w-[400px] flex-col items-center gap-4"
+                    className="relative z-10 flex w-full max-w-[400px] flex-col items-center gap-4"
                 >
                     <CardCanvas
                         senderName={card.sender_name}

@@ -2,18 +2,23 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { createCard } from "@/lib/api";
 import {
     FONT_OPTIONS,
     MAX_MESSAGE_LENGTH,
     MAX_NAME_LENGTH,
+    MAX_STICKERS_PER_CARD,
+    STICKER_PRESET_LAYOUTS,
     TEXT_COLOR_PRESETS,
+    getAssetUrl,
 } from "@/lib/constants";
 import type {
     AssetsCatalog,
     DesignConfig,
     FontFamilyKey,
     StickerAsset,
+    StickerConfig,
 } from "@/types/card";
 import { CardCanvas } from "./CardCanvas";
 
@@ -21,7 +26,7 @@ interface EditorPanelProps {
     catalog: AssetsCatalog;
 }
 
-type EditorTab = "style" | "message";
+type EditorTab = "style" | "stickers" | "message";
 
 export function EditorPanel({ catalog }: EditorPanelProps) {
     const router = useRouter();
@@ -29,6 +34,7 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
     const defaultMusic = catalog.music[0];
 
     const [activeTab, setActiveTab] = useState<EditorTab>("style");
+    const [selectedStickerIndex, setSelectedStickerIndex] = useState<number | null>(null);
     const [senderName, setSenderName] = useState("");
     const [receiverName, setReceiverName] = useState("");
     const [message, setMessage] = useState("");
@@ -56,6 +62,11 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
         return map;
     }, [catalog.stickers]);
 
+    const selectedSticker =
+        selectedStickerIndex !== null
+            ? designConfig.stickers[selectedStickerIndex] ?? null
+            : null;
+
     const handleSelectTheme = (themeCode: string) => {
         const found = catalog.themes.find((t) => t.code === themeCode);
         setDesignConfig((prev) => ({
@@ -63,6 +74,79 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
             theme_id: themeCode,
             text_color: found?.default_text_color || prev.text_color,
         }));
+    };
+
+    const handleApplyPreset = (presetStickers: StickerConfig[]) => {
+        // Loc bo sticker neu khong co trong catalog hien tai
+        const validStickers = presetStickers
+            .filter((item) => Boolean(stickersMap[item.id]))
+            .slice(0, MAX_STICKERS_PER_CARD)
+            .map((item) => ({ ...item }));
+
+        setDesignConfig((prev) => ({ ...prev, stickers: validStickers }));
+        setSelectedStickerIndex(null);
+    };
+
+    const handleAddSticker = (stickerCode: string) => {
+        setErrorMessage("");
+        if (designConfig.stickers.length >= MAX_STICKERS_PER_CARD) {
+            setErrorMessage(`Tối đa ${MAX_STICKERS_PER_CARD} sticker trên mỗi thiệp.`);
+            return;
+        }
+
+        // Dat lech nhe vi tri theo so thu tu de tranh chong khit len nhau
+        const offset = (designConfig.stickers.length % 5) * 6;
+        const newSticker: StickerConfig = {
+            id: stickerCode,
+            x: 20 + offset,
+            y: 22 + offset,
+            scale: 1.0,
+            rotation: 0,
+        };
+
+        const nextIndex = designConfig.stickers.length;
+        setDesignConfig((prev) => ({
+            ...prev,
+            stickers: [...prev.stickers, newSticker],
+        }));
+        setSelectedStickerIndex(nextIndex);
+    };
+
+    const handleMoveSticker = (index: number, x: number, y: number) => {
+        setDesignConfig((prev) => ({
+            ...prev,
+            stickers: prev.stickers.map((item, idx) =>
+                idx === index ? { ...item, x, y } : item
+            ),
+        }));
+    };
+
+    const handleUpdateSelectedSticker = (
+        patch: Partial<Pick<StickerConfig, "scale" | "rotation">>
+    ) => {
+        if (selectedStickerIndex === null) return;
+        setDesignConfig((prev) => ({
+            ...prev,
+            stickers: prev.stickers.map((item, idx) => {
+                if (idx !== selectedStickerIndex) return item;
+                const nextScale = Math.min(2.2, Math.max(0.6, patch.scale ?? item.scale));
+                const nextRotation = Math.min(180, Math.max(-180, patch.rotation ?? item.rotation));
+                return {
+                    ...item,
+                    scale: Math.round(nextScale * 10) / 10,
+                    rotation: Math.round(nextRotation),
+                };
+            }),
+        }));
+    };
+
+    const handleRemoveSelectedSticker = () => {
+        if (selectedStickerIndex === null) return;
+        setDesignConfig((prev) => ({
+            ...prev,
+            stickers: prev.stickers.filter((_, idx) => idx !== selectedStickerIndex),
+        }));
+        setSelectedStickerIndex(null);
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -88,8 +172,8 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
 
     return (
         <div className="mx-auto flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden lg:flex-row lg:items-center lg:gap-8 lg:px-6">
-            {/* Khu vuc xem truoc thiep */}
-            <div className="flex flex-1 items-center justify-center bg-red-950/60 px-4 py-3 lg:flex-none lg:w-[420px] lg:bg-transparent">
+            {/* Khu vuc xem truoc va keo tha sticker */}
+            <div className="flex flex-1 items-center justify-center bg-red-950/60 px-4 py-3 lg:w-[420px] lg:flex-none lg:bg-transparent">
                 <div className="w-full max-w-[260px] sm:max-w-[300px] lg:max-w-[380px]">
                     <CardCanvas
                         senderName={senderName}
@@ -98,6 +182,10 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                         designConfig={designConfig}
                         theme={currentTheme}
                         stickersMap={stickersMap}
+                        editable
+                        selectedStickerIndex={selectedStickerIndex}
+                        onSelectSticker={setSelectedStickerIndex}
+                        onMoveSticker={handleMoveSticker}
                     />
                 </div>
             </div>
@@ -112,18 +200,28 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                         type="button"
                         onClick={() => setActiveTab("style")}
                         className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold transition ${activeTab === "style"
-                            ? "bg-amber-400 text-red-950"
-                            : "bg-red-950/50 text-amber-100"
+                                ? "bg-amber-400 text-red-950"
+                                : "bg-red-950/50 text-amber-100"
                             }`}
                     >
                         Mẫu & Nhạc
                     </button>
                     <button
                         type="button"
+                        onClick={() => setActiveTab("stickers")}
+                        className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold transition ${activeTab === "stickers"
+                                ? "bg-amber-400 text-red-950"
+                                : "bg-red-950/50 text-amber-100"
+                            }`}
+                    >
+                        Trang trí ({designConfig.stickers.length})
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => setActiveTab("message")}
                         className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold transition ${activeTab === "message"
-                            ? "bg-amber-400 text-red-950"
-                            : "bg-red-950/50 text-amber-100"
+                                ? "bg-amber-400 text-red-950"
+                                : "bg-red-950/50 text-amber-100"
                             }`}
                     >
                         Lời chúc
@@ -131,7 +229,7 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                 </div>
 
                 <div className="flex-1 space-y-4 overflow-y-auto pr-1">
-                    {activeTab === "style" ? (
+                    {activeTab === "style" && (
                         <>
                             <div>
                                 <p className="mb-2 text-xs font-medium uppercase tracking-wider text-amber-200/80">
@@ -144,8 +242,8 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                                             type="button"
                                             onClick={() => handleSelectTheme(theme.code)}
                                             className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-medium transition ${designConfig.theme_id === theme.code
-                                                ? "border-amber-300 bg-amber-400/20 text-amber-100"
-                                                : "border-amber-300/20 bg-red-950/40 text-amber-100/80"
+                                                    ? "border-amber-300 bg-amber-400/20 text-amber-100"
+                                                    : "border-amber-300/20 bg-red-950/40 text-amber-100/80"
                                                 }`}
                                         >
                                             {theme.name}
@@ -204,7 +302,7 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                                     <p className="mb-2 text-xs font-medium uppercase tracking-wider text-amber-200/80">
                                         Màu chữ
                                     </p>
-                                    <div className="flex items-center gap-2 pt-1">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         {TEXT_COLOR_PRESETS.map((preset) => (
                                             <button
                                                 key={preset.hex}
@@ -216,9 +314,9 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                                                         text_color: preset.hex,
                                                     }))
                                                 }
-                                                className={`h-9 w-9 rounded-full border-2 ${designConfig.text_color === preset.hex
-                                                    ? "border-white scale-110"
-                                                    : "border-amber-200/30"
+                                                className={`h-11 w-11 rounded-full border-2 transition ${designConfig.text_color === preset.hex
+                                                        ? "scale-105 border-white"
+                                                        : "border-amber-200/30"
                                                     }`}
                                                 style={{ backgroundColor: preset.hex }}
                                             />
@@ -227,7 +325,119 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                                 </div>
                             </div>
                         </>
-                    ) : (
+                    )}
+
+                    {activeTab === "stickers" && (
+                        <div className="space-y-4">
+                            <div>
+                                <p className="mb-2 text-xs font-medium uppercase tracking-wider text-amber-200/80">
+                                    Bố cục nhanh (1 chạm)
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    {STICKER_PRESET_LAYOUTS.map((preset) => (
+                                        <button
+                                            key={preset.key}
+                                            type="button"
+                                            onClick={() => handleApplyPreset(preset.stickers)}
+                                            className="min-h-[44px] rounded-xl border border-amber-300/30 bg-red-950/60 px-3.5 text-sm font-medium text-amber-100 transition hover:bg-amber-400/20"
+                                        >
+                                            {preset.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <p className="mb-2 text-xs font-medium uppercase tracking-wider text-amber-200/80">
+                                    Thêm Sticker / Charm (tối đa {MAX_STICKERS_PER_CARD})
+                                </p>
+                                <div className="grid grid-cols-4 gap-2">
+                                    {catalog.stickers.map((sticker) => (
+                                        <button
+                                            key={sticker.code}
+                                            type="button"
+                                            onClick={() => handleAddSticker(sticker.code)}
+                                            className="flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-xl border border-amber-300/20 bg-red-950/40 p-2 text-xs text-amber-100 transition active:scale-95"
+                                        >
+                                            <img
+                                                src={getAssetUrl(sticker.image_path)}
+                                                alt={sticker.name}
+                                                loading="lazy"
+                                                className="h-8 w-8 object-contain"
+                                            />
+                                            <span className="w-full truncate text-center text-[11px]">
+                                                {sticker.name}
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {selectedSticker ? (
+                                <div className="rounded-2xl border border-amber-300/30 bg-red-950/70 p-3">
+                                    <p className="mb-2 text-xs font-medium text-amber-200">
+                                        Chỉnh sticker đang chọn (kéo trực tiếp trên thiệp để đổi vị trí)
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <button
+                                            type="button"
+                                            aria-label="Thu nhỏ"
+                                            onClick={() =>
+                                                handleUpdateSelectedSticker({ scale: selectedSticker.scale - 0.1 })
+                                            }
+                                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-red-900 text-amber-100"
+                                        >
+                                            <ZoomOut className="h-5 w-5" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-label="Phóng to"
+                                            onClick={() =>
+                                                handleUpdateSelectedSticker({ scale: selectedSticker.scale + 0.1 })
+                                            }
+                                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-red-900 text-amber-100"
+                                        >
+                                            <ZoomIn className="h-5 w-5" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-label="Xoay trái"
+                                            onClick={() =>
+                                                handleUpdateSelectedSticker({ rotation: selectedSticker.rotation - 15 })
+                                            }
+                                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-red-900 text-amber-100"
+                                        >
+                                            <RotateCcw className="h-5 w-5" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-label="Xoay phải"
+                                            onClick={() =>
+                                                handleUpdateSelectedSticker({ rotation: selectedSticker.rotation + 15 })
+                                            }
+                                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-red-900 text-amber-100"
+                                        >
+                                            <RotateCw className="h-5 w-5" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-label="Xóa sticker"
+                                            onClick={handleRemoveSelectedSticker}
+                                            className="ml-auto inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-red-700/80 px-3 text-sm font-medium text-white"
+                                        >
+                                            <Trash2 className="h-5 w-5" />
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="text-xs text-amber-200/70">
+                                    Mẹo: Chạm vào sticker trên khung thiệp để kéo vị trí, phóng to hoặc xoay góc.
+                                </p>
+                            )}
+                        </div>
+                    )}
+
+                    {activeTab === "message" && (
                         <div className="space-y-3">
                             <div>
                                 <label className="mb-1 block text-xs font-medium text-amber-200/80">
@@ -282,13 +492,15 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                 ) : null}
 
                 <div className="mt-3">
-                    {activeTab === "style" ? (
+                    {activeTab !== "message" ? (
                         <button
                             type="button"
-                            onClick={() => setActiveTab("message")}
+                            onClick={() =>
+                                setActiveTab(activeTab === "style" ? "stickers" : "message")
+                            }
                             className="min-h-[44px] w-full rounded-full bg-amber-400 px-6 py-2.5 text-base font-bold text-red-950 transition active:scale-[0.98]"
                         >
-                            Tiếp tục viết lời chúc
+                            {activeTab === "style" ? "Tiếp tục trang trí" : "Tiếp tục viết lời chúc"}
                         </button>
                     ) : (
                         <button
