@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Script from "next/script";
 import { RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { createCard } from "@/lib/api";
 import {
@@ -22,6 +23,25 @@ import type {
 import { CardCanvas } from "./CardCanvas";
 import { ShareModal } from "./ShareModal";
 
+declare global {
+    interface Window {
+        turnstile?: {
+            render: (
+                container: HTMLElement,
+                options: {
+                    sitekey: string;
+                    appearance?: "always" | "execute" | "interaction-only";
+                    callback?: (token: string) => void;
+                    "expired-callback"?: () => void;
+                    "error-callback"?: () => void;
+                }
+            ) => string;
+            reset: (widgetId?: string) => void;
+            remove: (widgetId?: string) => void;
+        };
+    }
+}
+
 interface EditorPanelProps {
     catalog: AssetsCatalog;
 }
@@ -31,6 +51,45 @@ type EditorTab = "style" | "stickers" | "message";
 export function EditorPanel({ catalog }: EditorPanelProps) {
     const defaultTheme = catalog.themes[0];
     const defaultMusic = catalog.music[0];
+
+    const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
+    const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
+    const turnstileWidgetIdRef = useRef<string | null>(null);
+    const [turnstileReady, setTurnstileReady] = useState(false);
+    const [turnstileToken, setTurnstileToken] = useState("");
+
+    useEffect(() => {
+        if (window.turnstile) {
+            setTurnstileReady(true);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!turnstileSiteKey || !turnstileReady || !turnstileContainerRef.current) {
+            return;
+        }
+        if (!window.turnstile || turnstileWidgetIdRef.current) {
+            return;
+        }
+
+        turnstileWidgetIdRef.current = window.turnstile.render(
+            turnstileContainerRef.current,
+            {
+                sitekey: turnstileSiteKey,
+                appearance: "interaction-only",
+                callback: (token: string) => setTurnstileToken(token),
+                "expired-callback": () => setTurnstileToken(""),
+                "error-callback": () => setTurnstileToken(""),
+            }
+        );
+
+        return () => {
+            if (turnstileWidgetIdRef.current && window.turnstile) {
+                window.turnstile.remove(turnstileWidgetIdRef.current);
+                turnstileWidgetIdRef.current = null;
+            }
+        };
+    }, [turnstileSiteKey, turnstileReady]);
 
     const [activeTab, setActiveTab] = useState<EditorTab>("style");
     const [selectedStickerIndex, setSelectedStickerIndex] = useState<number | null>(null);
@@ -160,6 +219,7 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                 receiver_name: receiverName,
                 message,
                 design_config: designConfig,
+                turnstile_token: turnstileToken,
             });
             setCreatedSlug(result.slug);
         } catch (err) {
@@ -168,6 +228,10 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
             );
         } finally {
             setIsSubmitting(false);
+            setTurnstileToken("");
+            if (turnstileWidgetIdRef.current && window.turnstile) {
+                window.turnstile.reset(turnstileWidgetIdRef.current);
+            }
         }
     };
 
@@ -201,8 +265,8 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                         type="button"
                         onClick={() => setActiveTab("style")}
                         className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold transition ${activeTab === "style"
-                                ? "bg-amber-400 text-red-950"
-                                : "bg-red-950/50 text-amber-100"
+                            ? "bg-amber-400 text-red-950"
+                            : "bg-red-950/50 text-amber-100"
                             }`}
                     >
                         Mẫu & Nhạc
@@ -211,8 +275,8 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                         type="button"
                         onClick={() => setActiveTab("stickers")}
                         className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold transition ${activeTab === "stickers"
-                                ? "bg-amber-400 text-red-950"
-                                : "bg-red-950/50 text-amber-100"
+                            ? "bg-amber-400 text-red-950"
+                            : "bg-red-950/50 text-amber-100"
                             }`}
                     >
                         Trang trí ({designConfig.stickers.length})
@@ -221,8 +285,8 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                         type="button"
                         onClick={() => setActiveTab("message")}
                         className={`min-h-[44px] flex-1 rounded-xl text-sm font-semibold transition ${activeTab === "message"
-                                ? "bg-amber-400 text-red-950"
-                                : "bg-red-950/50 text-amber-100"
+                            ? "bg-amber-400 text-red-950"
+                            : "bg-red-950/50 text-amber-100"
                             }`}
                     >
                         Lời chúc
@@ -243,8 +307,8 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                                             type="button"
                                             onClick={() => handleSelectTheme(theme.code)}
                                             className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-sm font-medium transition ${designConfig.theme_id === theme.code
-                                                    ? "border-amber-300 bg-amber-400/20 text-amber-100"
-                                                    : "border-amber-300/20 bg-red-950/40 text-amber-100/80"
+                                                ? "border-amber-300 bg-amber-400/20 text-amber-100"
+                                                : "border-amber-300/20 bg-red-950/40 text-amber-100/80"
                                                 }`}
                                         >
                                             {theme.name}
@@ -316,8 +380,8 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                                                     }))
                                                 }
                                                 className={`h-11 w-11 rounded-full border-2 transition ${designConfig.text_color === preset.hex
-                                                        ? "scale-105 border-white"
-                                                        : "border-amber-200/30"
+                                                    ? "scale-105 border-white"
+                                                    : "border-amber-200/30"
                                                     }`}
                                                 style={{ backgroundColor: preset.hex }}
                                             />
@@ -487,6 +551,17 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                         </div>
                     )}
                 </div>
+
+                {turnstileSiteKey ? (
+                    <>
+                        <Script
+                            src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+                            strategy="afterInteractive"
+                            onLoad={() => setTurnstileReady(true)}
+                        />
+                        <div ref={turnstileContainerRef} className="mt-2 flex justify-center" />
+                    </>
+                ) : null}
 
                 {errorMessage ? (
                     <p className="mt-2 text-center text-sm text-red-200">{errorMessage}</p>

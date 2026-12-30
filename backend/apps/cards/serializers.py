@@ -23,7 +23,9 @@ class CardCreateSerializer(serializers.Serializer):
     receiver_name = serializers.CharField(max_length=120)
     message = serializers.CharField(max_length=2000)
     design_config = DesignConfigSerializer()
-
+    turnstile_token = serializers.CharField(
+        required=False, allow_blank=True, default="", write_only=True
+    )
 
 class CardDetailSerializer(serializers.ModelSerializer):
     # Chi tra ve slug va noi dung thiep, tuyet doi khong tra id noi bo

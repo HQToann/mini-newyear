@@ -106,6 +106,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": [
         "rest_framework.parsers.JSONParser",
     ],
+    "DEFAULT_THROTTLE_RATES": {
+        "card_create": os.environ.get("CARD_CREATE_RATE_LIMIT", "5/minute"),
+        "card_view": os.environ.get("CARD_VIEW_RATE_LIMIT", "60/minute"),
+    },
 }
 
 # Cau hinh bao mat cho moi truong Production

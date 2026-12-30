@@ -50,6 +50,7 @@ export interface CardCreatePayload {
     receiver_name: string;
     message: string;
     design_config: DesignConfig;
+    turnstile_token?: string;
 }
 
 export interface CardCreateResponse {
