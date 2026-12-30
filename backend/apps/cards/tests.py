@@ -1,9 +1,12 @@
+from datetime import timedelta
 from unittest.mock import Mock, patch
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
+from apps.cards.models import Card
 
 
 class CardApiTests(TestCase):
@@ -141,3 +144,21 @@ class CardApiTests(TestCase):
         v2 = self.client.post(f"/api/v1/cards/{last_slug}/view/")
         self.assertEqual(v1.status_code, status.HTTP_200_OK)
         self.assertEqual(v2.data["views"], v1.data["views"] + 1)
+    
+    def test_maintain_cards_flushes_views_and_cleans_up_expired_cards(self):
+        res = self.client.post("/api/v1/cards/", self._valid_payload(), format="json")
+        slug = res.data["slug"]
+
+        self.client.post(f"/api/v1/cards/{slug}/view/")
+        self.client.post(f"/api/v1/cards/{slug}/view/")
+        call_command("maintain_cards", flush_views=True)
+
+        card = Card.objects.get(slug=slug)
+        self.assertEqual(card.view_count, 2)
+
+        # Lui created_at ve 91 ngay truoc de kiem tra don dep
+        Card.objects.filter(pk=card.pk).update(
+            created_at=timezone.now() - timedelta(days=91)
+        )
+        call_command("maintain_cards", cleanup_days=90)
+        self.assertFalse(Card.objects.filter(slug=slug).exists())

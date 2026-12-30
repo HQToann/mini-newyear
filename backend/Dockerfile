@@ -15,6 +15,9 @@ RUN pipenv install --deploy
 
 COPY . .
 
+# Thu thap file tinh cho Django Admin phuc vu qua WhiteNoise
+RUN DJANGO_SECRET_KEY=build-only-key pipenv run python manage.py collectstatic --noinput
+
 EXPOSE 8000
 
 CMD ["pipenv", "run", "gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
