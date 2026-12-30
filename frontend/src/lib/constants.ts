@@ -63,3 +63,18 @@ export function getAssetUrl(relativePath: string): string {
     const cleanPath = relativePath.replace(/^\/+/, "");
     return `${base}/${cleanPath}`;
 }
+
+export function getSiteUrl(): string {
+    return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
+        /\/+$/,
+        ""
+    );
+}
+
+export function getAbsoluteAssetUrl(relativePath: string): string {
+    const assetUrl = getAssetUrl(relativePath);
+    if (/^https?:\/\//i.test(assetUrl)) {
+        return assetUrl;
+    }
+    return `${getSiteUrl()}${assetUrl.startsWith("/") ? "" : "/"}${assetUrl}`;
+}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { createCard } from "@/lib/api";
 import {
@@ -21,6 +20,7 @@ import type {
     StickerConfig,
 } from "@/types/card";
 import { CardCanvas } from "./CardCanvas";
+import { ShareModal } from "./ShareModal";
 
 interface EditorPanelProps {
     catalog: AssetsCatalog;
@@ -29,12 +29,12 @@ interface EditorPanelProps {
 type EditorTab = "style" | "stickers" | "message";
 
 export function EditorPanel({ catalog }: EditorPanelProps) {
-    const router = useRouter();
     const defaultTheme = catalog.themes[0];
     const defaultMusic = catalog.music[0];
 
     const [activeTab, setActiveTab] = useState<EditorTab>("style");
     const [selectedStickerIndex, setSelectedStickerIndex] = useState<number | null>(null);
+    const [createdSlug, setCreatedSlug] = useState<string | null>(null);
     const [senderName, setSenderName] = useState("");
     const [receiverName, setReceiverName] = useState("");
     const [message, setMessage] = useState("");
@@ -161,11 +161,12 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                 message,
                 design_config: designConfig,
             });
-            router.push(`/c/${result.slug}`);
+            setCreatedSlug(result.slug);
         } catch (err) {
             setErrorMessage(
                 err instanceof Error ? err.message : "Đã có lỗi xảy ra, vui lòng thử lại."
             );
+        } finally {
             setIsSubmitting(false);
         }
     };
@@ -513,6 +514,23 @@ export function EditorPanel({ catalog }: EditorPanelProps) {
                     )}
                 </div>
             </form>
+
+            {createdSlug ? (
+                <ShareModal
+                    slug={createdSlug}
+                    senderName={senderName}
+                    receiverName={receiverName}
+                    onClose={() => setCreatedSlug(null)}
+                    onCreateAnother={() => {
+                        setCreatedSlug(null);
+                        setSelectedStickerIndex(null);
+                        setSenderName("");
+                        setReceiverName("");
+                        setMessage("");
+                        setActiveTab("style");
+                    }}
+                />
+            ) : null}
         </div>
     );
 }
